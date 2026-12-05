@@ -1,0 +1,104 @@
+// Farm Manager database schema.
+// Local development uses SQLite. For production switch `provider` to "postgresql"
+// and set DATABASE_URL (see README -> "Deploying").
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Roles are plain strings: ADMIN | MANAGER | WORKER  (see src/lib/constants.ts)
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  username     String   @unique
+  passwordHash String
+  role         String
+  createdAt    DateTime @default(now())
+
+  crops         Crop[]
+  livestock     Livestock[]
+  tasksAssigned Task[]           @relation("AssignedBy")
+  tasksReceived Task[]           @relation("AssignedTo")
+  submissions   TaskSubmission[]
+  notifications Notification[]
+}
+
+model Crop {
+  id                  Int      @id @default(autoincrement())
+  name                String
+  type                String
+  area                Float
+  quantity            Float
+  plantationDate      DateTime
+  expectedHarvestDate DateTime
+  status              String   @default("Planned")
+  managerId           Int?
+  manager             User?    @relation(fields: [managerId], references: [id], onDelete: SetNull)
+  createdAt           DateTime @default(now())
+}
+
+model Livestock {
+  id           Int      @id @default(autoincrement())
+  animalType   String
+  breed        String
+  quantity     Int
+  healthStatus String   @default("Healthy")
+  lastCheckup  DateTime
+  managerId    Int?
+  manager      User?    @relation(fields: [managerId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+}
+
+model Employee {
+  id        Int      @id @default(autoincrement())
+  firstName String
+  lastName  String
+  email     String   @unique
+  hireDate  DateTime
+  salary    Float
+  createdAt DateTime @default(now())
+}
+
+// Task status: PENDING | COMPLETED
+model Task {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  status      String   @default("PENDING")
+  dueDate     DateTime
+  createdAt   DateTime @default(now())
+
+  assignedById Int
+  assignedBy   User @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: Cascade)
+  assignedToId Int
+  assignedTo   User @relation("AssignedTo", fields: [assignedToId], references: [id], onDelete: Cascade)
+
+  submissions TaskSubmission[]
+}
+
+model TaskSubmission {
+  id        Int      @id @default(autoincrement())
+  text      String
+  createdAt DateTime @default(now())
+  taskId    Int
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  workerId  Int
+  worker    User     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
